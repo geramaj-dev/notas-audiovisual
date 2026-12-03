@@ -42,6 +42,7 @@
   th,td{padding:.65rem .75rem;text-align:left;border-bottom:1px solid var(--linea)}
   th{color:var(--gris);font-weight:600}
   td.nota{font-weight:800;font-size:1.15rem}
+  td.nota.aprobada{color:var(--apoyo)}
   td.nota.baja{color:var(--mal)}
   .wrapt{overflow-x:auto}
   button{font:inherit;font-weight:600;background:none;border:0;color:var(--apoyo);
@@ -95,6 +96,7 @@ const COLUMNA_CRITICA = 7;
 const NOTA_MINIMA = 6;
 const COLUMNA_ESTADO = 9;
 const TEXTO_DESAPROBADO = "desaprobado";
+const TEXTO_APROBADO = "aprobado";
 /* ========================= */
 
 /* Columnas del Sheets: Escuela | Curso | Materia | Alumno | (una o más columnas de notas: TP1, Parcial, Final, etc.) */
@@ -157,19 +159,16 @@ function datosFiltrados(){
 }
 
 function celdaNota(valor, i){
-  const n = parseFloat(String(valor).replace(",", "."));
-  const baja = (4 + i) === COLUMNA_CRITICA - 1 && !isNaN(n) && n < NOTA_MINIMA;
-  return `<td class="nota${baja ? " baja" : ""}"${baja ? ' title="Nota desaprobada"' : ""}>${valor || "–"}</td>`;
-}
-
-function celdaNota(valor, i){
   const col = 4 + i; // posición real en el Sheets (empieza en 0)
+  const texto = String(valor).trim().toLowerCase();
   const n = parseFloat(String(valor).replace(",", "."));
+  const esEstado = col === COLUMNA_ESTADO - 1;
   const notaBaja = col === COLUMNA_CRITICA - 1 && !isNaN(n) && n < NOTA_MINIMA;
-  const estadoMal = col === COLUMNA_ESTADO - 1 &&
-    String(valor).trim().toLowerCase() === TEXTO_DESAPROBADO;
-  const baja = notaBaja || estadoMal;
-  return `<td class="nota${baja ? " baja" : ""}"${baja ? ' title="Desaprobado"' : ""}>${valor || "–"}</td>`;
+  const desaprobado = notaBaja || (esEstado && texto === TEXTO_DESAPROBADO);
+  const aprobado = esEstado && texto === TEXTO_APROBADO;
+  const clase = desaprobado ? " baja" : aprobado ? " aprobada" : "";
+  const titulo = desaprobado ? ' title="Desaprobado"' : aprobado ? ' title="Aprobado"' : "";
+  return `<td class="nota${clase}"${titulo}>${valor || "–"}</td>`;
 }
 
 function mostrar(){
