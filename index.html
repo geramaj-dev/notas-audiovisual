@@ -91,8 +91,8 @@ const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSUWmCU8b
 // false = el alumno elige su nombre y ve solo sus notas
 // true  = se muestra la lista completa de la materia (se omite el paso 4)
 const MOSTRAR_TODOS = false;
-const COLUMNA_CRITICA = 7
-const NOTA_MINIMA = 6
+const COLUMNA_CRITICA = 7;
+const NOTA_MINIMA = 6;
 /* ========================= */
 
 /* Columnas del Sheets: Escuela | Curso | Materia | Alumno | (una o más columnas de notas: TP1, Parcial, Final, etc.) */
@@ -156,8 +156,8 @@ function datosFiltrados(){
 
 function celdaNota(valor, i){
   const n = parseFloat(String(valor).replace(",", "."));
-  const baja = (i === COLUMNA_CRITICA - 1) && !isNaN(n) && n < NOTA_MINIMA;
-  return `<td class="nota${baja ? " baja" : ""}"...>${valor || "–"}</td>`;
+  const baja = (4 + i) === COLUMNA_CRITICA - 1 && !isNaN(n) && n < NOTA_MINIMA;
+  return `<td class="nota${baja ? " baja" : ""}"${baja ? ' title="Nota desaprobada"' : ""}>${valor || "–"}</td>`;
 }
 
 function mostrar(){
@@ -176,7 +176,7 @@ function mostrar(){
   } else {
     const f = lista[0];
     html += `<div class="wrapt"><table><tbody>` +
-      notas.map((n,i)=>`<tr><th>${n}</th><td class="nota">${f[4+i]||"–"}</td></tr>`).join("") +
+      notas.map((n,i)=>`<tr><th>${n}</th>${celdaNota(f[4+i], i)}</tr>`).join("") +
       "</tbody></table></div>";
   }
   r.innerHTML = html; r.hidden = false; $("reiniciar").hidden = false;
