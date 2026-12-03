@@ -93,6 +93,8 @@ const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSUWmCU8b
 const MOSTRAR_TODOS = false;
 const COLUMNA_CRITICA = 7;
 const NOTA_MINIMA = 6;
+const COLUMNA_ESTADO = 9;
+const TEXTO_DESAPROBADO = "desaprobado";
 /* ========================= */
 
 /* Columnas del Sheets: Escuela | Curso | Materia | Alumno | (una o más columnas de notas: TP1, Parcial, Final, etc.) */
@@ -158,6 +160,16 @@ function celdaNota(valor, i){
   const n = parseFloat(String(valor).replace(",", "."));
   const baja = (4 + i) === COLUMNA_CRITICA - 1 && !isNaN(n) && n < NOTA_MINIMA;
   return `<td class="nota${baja ? " baja" : ""}"${baja ? ' title="Nota desaprobada"' : ""}>${valor || "–"}</td>`;
+}
+
+function celdaNota(valor, i){
+  const col = 4 + i; // posición real en el Sheets (empieza en 0)
+  const n = parseFloat(String(valor).replace(",", "."));
+  const notaBaja = col === COLUMNA_CRITICA - 1 && !isNaN(n) && n < NOTA_MINIMA;
+  const estadoMal = col === COLUMNA_ESTADO - 1 &&
+    String(valor).trim().toLowerCase() === TEXTO_DESAPROBADO;
+  const baja = notaBaja || estadoMal;
+  return `<td class="nota${baja ? " baja" : ""}"${baja ? ' title="Desaprobado"' : ""}>${valor || "–"}</td>`;
 }
 
 function mostrar(){
