@@ -42,6 +42,7 @@
   th,td{padding:.65rem .75rem;text-align:left;border-bottom:1px solid var(--linea)}
   th{color:var(--gris);font-weight:600}
   td.nota{font-weight:800;font-size:1.15rem}
+  td.nota.baja{color:var(--mal)}
   .wrapt{overflow-x:auto}
   button{font:inherit;font-weight:600;background:none;border:0;color:var(--apoyo);
     cursor:pointer;padding:.5rem 0}
@@ -52,7 +53,7 @@
 <body>
 <header>
   <div class="wrap">
-    <h1>NOTAS ORIENTACION AUDIOVISUAL</h1>
+    <h1>NOTAS MATERIAS AUDIOVISUALES 2026</h1>
     <p>En esta págica puede consultar el estado de sus materias</p>
   </div>
 </header>
@@ -151,10 +152,18 @@ function datosFiltrados(){
     (!sel.materia.value || f[2] === sel.materia.value));
 }
 
+function celdaNota(valor, i){
+  const n = parseFloat(String(valor).replace(",", "."));
+  const baja = (i === COLUMNA_CRITICA - 1) && !isNaN(n) && n < NOTA_MINIMA;
+  return `<td class="nota${baja ? " baja" : ""}"...>${valor || "–"}</td>`;
+}
+
 function mostrar(){
   const notas = encabezados.slice(4);
   const base = datosFiltrados();
   const lista = MOSTRAR_TODOS ? base : base.filter(f => f[3] === sel.alumno.value);
+  const COLUMNA_CRITICA = 3
+  const NOTA_MINIMA = 6
   const r = $("resultado");
   const ruta = `${sel.escuela.value} · ${sel.curso.value} · ${sel.materia.value}`;
   let html = `<h2>${MOSTRAR_TODOS ? "Notas de la materia" : sel.alumno.value}</h2><p class="ruta">${ruta}</p>`;
