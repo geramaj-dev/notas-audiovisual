@@ -91,6 +91,8 @@ const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSUWmCU8b
 // false = el alumno elige su nombre y ve solo sus notas
 // true  = se muestra la lista completa de la materia (se omite el paso 4)
 const MOSTRAR_TODOS = false;
+const COLUMNA_CRITICA = 3
+const NOTA_MINIMA = 6
 /* ========================= */
 
 /* Columnas del Sheets: Escuela | Curso | Materia | Alumno | (una o más columnas de notas: TP1, Parcial, Final, etc.) */
@@ -162,8 +164,6 @@ function mostrar(){
   const notas = encabezados.slice(4);
   const base = datosFiltrados();
   const lista = MOSTRAR_TODOS ? base : base.filter(f => f[3] === sel.alumno.value);
-  const COLUMNA_CRITICA = 3
-  const NOTA_MINIMA = 6
   const r = $("resultado");
   const ruta = `${sel.escuela.value} · ${sel.curso.value} · ${sel.materia.value}`;
   let html = `<h2>${MOSTRAR_TODOS ? "Notas de la materia" : sel.alumno.value}</h2><p class="ruta">${ruta}</p>`;
