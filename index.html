@@ -138,11 +138,11 @@ function parseCSV(texto){
 }
 
 const unicos = arr => [...new Set(arr)].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
-const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 
 function llenar(select, valores, texto){
   select.innerHTML = `<option value="">${texto}</option>` +
-    valores.map(v => `<option>${esc(v)}</option>`).join("");
+    valores.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
   select.disabled = valores.length === 0;
 }
 
