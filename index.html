@@ -42,8 +42,8 @@
   th,td{padding:.65rem .75rem;text-align:left;border-bottom:1px solid var(--linea)}
   th{color:var(--gris);font-weight:600}
   td.nota{font-weight:800;font-size:1.15rem}
-  td.nota.aprobada{color:var(--apoyo)}
   td.nota.baja{color:var(--mal)}
+  td.nota.aprobada{color:var(--apoyo)}
   .wrapt{overflow-x:auto}
   button{font:inherit;font-weight:600;background:none;border:0;color:var(--apoyo);
     cursor:pointer;padding:.5rem 0}
@@ -55,7 +55,7 @@
 <header>
   <div class="wrap">
     <h1>NOTAS ORIENTACIÓN AUDIOVISUAL 2026</h1>
-    <p>En esta págica puede consultar el estado de sus materias</p>
+    <p>En esta página puede consultar el estado de sus materias</p>
   </div>
 </header>
 
@@ -64,19 +64,23 @@
     <p id="estado">Cargando datos…</p>
 
     <div class="paso activo" id="p1">
-      <span class="marca">1</span><label for="escuela">Escuela</label>
-      <select id="escuela" disabled><option value="">Elegí una escuela</option></select>
+      <span class="marca">1</span><label for="anio">Año</label>
+      <select id="anio" disabled><option value="">Elegí un año</option></select>
     </div>
     <div class="paso" id="p2">
-      <span class="marca">2</span><label for="curso">Curso</label>
-      <select id="curso" disabled><option value="">Elegí un curso</option></select>
+      <span class="marca">2</span><label for="escuela">Escuela</label>
+      <select id="escuela" disabled><option value="">Elegí una escuela</option></select>
     </div>
     <div class="paso" id="p3">
-      <span class="marca">3</span><label for="materia">Materia</label>
-      <select id="materia" disabled><option value="">Elegí una materia</option></select>
+      <span class="marca">3</span><label for="curso">Curso</label>
+      <select id="curso" disabled><option value="">Elegí un curso</option></select>
     </div>
     <div class="paso" id="p4">
-      <span class="marca">4</span><label for="alumno">Tu nombre</label>
+      <span class="marca">4</span><label for="materia">Materia</label>
+      <select id="materia" disabled><option value="">Elegí una materia</option></select>
+    </div>
+    <div class="paso" id="p5">
+      <span class="marca">5</span><label for="alumno">Tu nombre</label>
       <select id="alumno" disabled><option value="">Elegí tu nombre</option></select>
     </div>
 
@@ -87,23 +91,35 @@
 
 <script>
 /* ===== CONFIGURACIÓN ===== */
-// URL del Sheets publicado como CSV (Archivo > Compartir > Publicar en la web > CSV)
+// MODO NUEVO: URL CSV de la hoja "Indice" (columnas: Año | Escuela | Curso | Materia | Enlace CSV).
+// Dejalo vacío ("") para seguir usando tu hoja única actual.
+const INDICE_CSV_URL = "";
+// MODO HOJA ÚNICA (tus datos de hoy): una sola hoja con Escuela | Curso | Materia | Alumno | 1 | 2 | 3 | prom | estado
 const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSUWmCU8bxh7uHc98X4_Aum3UAvZohlt7uBUswhwNoPtSnMif8qGjU0gsxgg44k06SPYVVP6QDb__S-/pub?gid=0&single=true&output=csv";
+const ANIO_HOJA_UNICA = "2026"; // año con el que se muestran esos datos
 // false = el alumno elige su nombre y ve solo sus notas
-// true  = se muestra la lista completa de la materia (se omite el paso 4)
+// true  = se muestra la lista completa de la materia (se omite el último paso)
 const MOSTRAR_TODOS = false;
-const COLUMNA_CRITICA = 7;
+
+/* Estructura de CADA hoja de materia: Alumno | 1 | 2 | 3 | prom | estado
+   (las posiciones se cuentan desde la columna A de esa hoja) */
+const COLUMNA_CRITICA = 4;   // columna D: la nota 3
 const NOTA_MINIMA = 6;
-const COLUMNA_ESTADO = 9;
+const COLUMNA_ESTADO = 6;    // columna F: estado
 const TEXTO_DESAPROBADO = "desaprobado";
 const TEXTO_APROBADO = "aprobado";
 /* ========================= */
 
-/* Columnas del Sheets: Escuela | Curso | Materia | Alumno | (una o más columnas de notas: TP1, Parcial, Final, etc.) */
+const NIVELES = ["anio","escuela","curso","materia"]; // = columnas 0..3 del Indice (la 4 es el enlace)
+const ORDEN = [...NIVELES, "alumno"];
+const TEXTOS = {anio:"Elegí un año", escuela:"Elegí una escuela", curso:"Elegí un curso",
+                materia:"Elegí una materia", alumno:"Elegí tu nombre"};
 
 const $ = id => document.getElementById(id);
-const sel = { escuela:$("escuela"), curso:$("curso"), materia:$("materia"), alumno:$("alumno") };
-let encabezados = [], filas = [];
+const sel = Object.fromEntries(ORDEN.map(k => [k, $(k)]));
+let indice = [];                  // [año, escuela, curso, materia, url]
+let encabezados = [], filas = []; // datos de la materia elegida
+const cache = {};                 // url -> {encabezados, filas}
 
 function parseCSV(texto){
   const out = []; let fila = [], campo = "", q = false;
@@ -118,31 +134,33 @@ function parseCSV(texto){
     else if (c !== "\r") campo += c;
   }
   if (campo !== "" || fila.length){ fila.push(campo); out.push(fila); }
-  return out;
+  return out.filter(f => f.some(c => c.trim() !== "")).map(f => f.map(c => c.trim()));
 }
 
 const unicos = arr => [...new Set(arr)].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 
 function llenar(select, valores, texto){
   select.innerHTML = `<option value="">${texto}</option>` +
-    valores.map(v => `<option>${v.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</option>`).join("");
+    valores.map(v => `<option>${esc(v)}</option>`).join("");
   select.disabled = valores.length === 0;
 }
 
+function mensaje(texto, error){
+  const e = $("estado");
+  e.textContent = texto || ""; e.className = error ? "error" : "";
+  e.hidden = !texto;
+}
+
 function reiniciarDesde(nivel){
-  const orden = ["escuela","curso","materia","alumno"];
-  const textos = {curso:"Elegí un curso", materia:"Elegí una materia", alumno:"Elegí tu nombre"};
-  orden.slice(nivel).forEach(k => {
-    if (k !== "escuela"){ sel[k].innerHTML = `<option value="">${textos[k]}</option>`; sel[k].disabled = true; }
-  });
+  ORDEN.slice(nivel).forEach(k => { sel[k].innerHTML = `<option value="">${TEXTOS[k]}</option>`; sel[k].disabled = true; });
   $("resultado").hidden = true; $("reiniciar").hidden = true;
   marcarPasos();
 }
 
 function marcarPasos(){
-  const orden = ["escuela","curso","materia","alumno"];
   let activoPuesto = false;
-  orden.forEach((k,i) => {
+  ORDEN.forEach((k,i) => {
     const p = $("p"+(i+1));
     p.classList.remove("activo","hecho");
     if (MOSTRAR_TODOS && k === "alumno"){ p.hidden = true; return; }
@@ -151,15 +169,12 @@ function marcarPasos(){
   });
 }
 
-function datosFiltrados(){
-  return filas.filter(f =>
-    (!sel.escuela.value || f[0] === sel.escuela.value) &&
-    (!sel.curso.value   || f[1] === sel.curso.value) &&
-    (!sel.materia.value || f[2] === sel.materia.value));
+function indiceFiltrado(){
+  return indice.filter(f => NIVELES.every((k,i) => !sel[k].value || f[i] === sel[k].value));
 }
 
 function celdaNota(valor, i){
-  const col = 4 + i; // posición real en el Sheets (empieza en 0)
+  const col = 1 + i; // posición real en la hoja de la materia (A = 0, Alumno)
   const texto = String(valor).trim().toLowerCase();
   const n = parseFloat(String(valor).replace(",", "."));
   const esEstado = col === COLUMNA_ESTADO - 1;
@@ -168,49 +183,60 @@ function celdaNota(valor, i){
   const aprobado = esEstado && texto === TEXTO_APROBADO;
   const clase = desaprobado ? " baja" : aprobado ? " aprobada" : "";
   const titulo = desaprobado ? ' title="Desaprobado"' : aprobado ? ' title="Aprobado"' : "";
-  return `<td class="nota${clase}"${titulo}>${valor || "–"}</td>`;
+  return `<td class="nota${clase}"${titulo}>${esc(valor || "–")}</td>`;
 }
 
 function mostrar(){
-  const notas = encabezados.slice(4);
-  const base = datosFiltrados();
-  const lista = MOSTRAR_TODOS ? base : base.filter(f => f[3] === sel.alumno.value);
-  const r = $("resultado");
-  const ruta = `${sel.escuela.value} · ${sel.curso.value} · ${sel.materia.value}`;
-  let html = `<h2>${MOSTRAR_TODOS ? "Notas de la materia" : sel.alumno.value}</h2><p class="ruta">${ruta}</p>`;
+  const notas = encabezados.slice(1);
+  const lista = MOSTRAR_TODOS ? filas : filas.filter(f => f[0] === sel.alumno.value);
+  const ruta = NIVELES.map(k => sel[k].value).join(" · ");
+  let html = `<h2>${MOSTRAR_TODOS ? "Notas de la materia" : esc(sel.alumno.value)}</h2><p class="ruta">${esc(ruta)}</p>`;
   if (!lista.length){
     html += "<p>No hay notas cargadas para esta selección.</p>";
   } else if (MOSTRAR_TODOS){
-    html += `<div class="wrapt"><table><thead><tr><th>Alumno</th>${notas.map(n=>`<th>${n}</th>`).join("")}</tr></thead><tbody>` +
-      lista.map(f => `<tr><td>${f[3]}</td>${notas.map((_,i)=>`<td class="nota">${f[4+i]||"–"}</td>`).join("")}</tr>`).join("") +
+    html += `<div class="wrapt"><table><thead><tr><th>Alumno</th>${notas.map(n=>`<th>${esc(n)}</th>`).join("")}</tr></thead><tbody>` +
+      lista.map(f => `<tr><td>${esc(f[0])}</td>${notas.map((_,i)=>celdaNota(f[1+i], i)).join("")}</tr>`).join("") +
       "</tbody></table></div>";
   } else {
     const f = lista[0];
     html += `<div class="wrapt"><table><tbody>` +
-      notas.map((n,i)=>`<tr><th>${n}</th>${celdaNota(f[4+i], i)}</tr>`).join("") +
+      notas.map((n,i)=>`<tr><th>${esc(n)}</th>${celdaNota(f[1+i], i)}</tr>`).join("") +
       "</tbody></table></div>";
   }
-  r.innerHTML = html; r.hidden = false; $("reiniciar").hidden = false;
+  $("resultado").innerHTML = html; $("resultado").hidden = false; $("reiniciar").hidden = false;
 }
 
-sel.escuela.addEventListener("change", () => {
-  reiniciarDesde(1);
-  if (!sel.escuela.value) return;
-  llenar(sel.curso, unicos(datosFiltrados().map(f=>f[1])), "Elegí un curso");
-  marcarPasos();
-});
-sel.curso.addEventListener("change", () => {
-  reiniciarDesde(2);
-  if (!sel.curso.value) return;
-  llenar(sel.materia, unicos(datosFiltrados().map(f=>f[2])), "Elegí una materia");
-  marcarPasos();
-});
-sel.materia.addEventListener("change", () => {
-  reiniciarDesde(3);
-  if (!sel.materia.value) return;
-  if (MOSTRAR_TODOS){ marcarPasos(); mostrar(); return; }
-  llenar(sel.alumno, unicos(datosFiltrados().map(f=>f[3])), "Elegí tu nombre");
-  marcarPasos();
+async function cargarMateria(url){
+  if (!cache[url]){
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    const tabla = parseCSV(await r.text());
+    cache[url] = { encabezados: tabla[0] || [], filas: tabla.slice(1).filter(f => f[0]) };
+  }
+  encabezados = cache[url].encabezados; filas = cache[url].filas;
+}
+
+NIVELES.forEach((k, idx) => {
+  sel[k].addEventListener("change", async () => {
+    reiniciarDesde(idx + 1);
+    if (!sel[k].value) return;
+    if (idx < NIVELES.length - 1){          // año, escuela o curso: llenar el siguiente
+      const sig = NIVELES[idx + 1];
+      llenar(sel[sig], unicos(indiceFiltrado().map(f => f[idx + 1])), TEXTOS[sig]);
+      marcarPasos();
+      return;
+    }
+    mensaje("Cargando notas de la materia…"); // materia: cargar su hoja
+    try {
+      await cargarMateria(indiceFiltrado()[0][4]);
+      mensaje("");
+      if (MOSTRAR_TODOS){ marcarPasos(); mostrar(); return; }
+      llenar(sel.alumno, unicos(filas.map(f => f[0])), TEXTOS.alumno);
+      marcarPasos();
+    } catch (e) {
+      mensaje("No se pudieron cargar las notas de esta materia. Intentá de nuevo más tarde.", true);
+    }
+  });
 });
 sel.alumno.addEventListener("change", () => {
   $("resultado").hidden = true;
@@ -218,24 +244,34 @@ sel.alumno.addEventListener("change", () => {
   if (sel.alumno.value) mostrar();
 });
 $("reiniciar").addEventListener("click", () => {
-  sel.escuela.value = ""; reiniciarDesde(1); sel.escuela.focus();
+  sel.anio.value = ""; reiniciarDesde(1); sel.anio.focus();
 });
 
-fetch(SHEET_CSV_URL)
+const MODO_NUEVO = !!INDICE_CSV_URL;
+fetch(MODO_NUEVO ? INDICE_CSV_URL : SHEET_CSV_URL)
   .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
   .then(txt => {
-    const tabla = parseCSV(txt).filter(f => f.some(c => c.trim() !== ""));
-    encabezados = tabla[0].map(c => c.trim());
-    filas = tabla.slice(1).map(f => f.map(c => c.trim())).filter(f => f[0] && f[1] && f[2] && f[3]);
-    llenar(sel.escuela, unicos(filas.map(f=>f[0])), "Elegí una escuela");
-    $("estado").hidden = true;
+    const tabla = parseCSV(txt);
+    if (MODO_NUEVO){
+      indice = tabla.slice(1).filter(f => f[0] && f[1] && f[2] && f[3] && f[4]);
+    } else {
+      // Hoja única: se reordena al formato de las hojas por materia (Alumno | 1 | 2 | 3 | prom | estado)
+      const enc = tabla[0].slice(3), grupos = {};
+      tabla.slice(1).filter(f => f[0] && f[1] && f[2] && f[3]).forEach(f => {
+        const clave = `hoja-unica|${f[0]}|${f[1]}|${f[2]}`;
+        (grupos[clave] = grupos[clave] || { fila:[ANIO_HOJA_UNICA, f[0], f[1], f[2], clave], datos:[] }).datos.push(f.slice(3));
+      });
+      Object.entries(grupos).forEach(([clave, g]) => {
+        cache[clave] = { encabezados: enc, filas: g.datos };
+        indice.push(g.fila);
+      });
+    }
+    llenar(sel.anio, unicos(indice.map(f => f[0])).reverse(), TEXTOS.anio); // año más reciente primero
+    mensaje("");
     marcarPasos();
   })
-  .catch(() => {
-    const e = $("estado");
-    e.textContent = "No se pudieron cargar las notas. Revisá la URL del Sheets o intentá de nuevo más tarde.";
-    e.className = "error";
-  });
+  .catch(() => mensaje("No se pudieron cargar los datos. Revisá la URL del Sheets o intentá de nuevo más tarde.", true));
 </script>
 </body>
 </html>
+
