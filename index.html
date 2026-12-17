@@ -49,6 +49,13 @@
     cursor:pointer;padding:.5rem 0}
   button:focus-visible{outline:3px solid var(--apoyo);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){.marca{transition:none}}
+  footer{
+  background:var(--tinta);color:#c5cbe0;
+  text-align:center;padding:1.75rem 1.25rem;font-size:.95rem;
+  }
+  footer p{margin:0}
+  footer strong{color:#fff}
+  footer .legal{margin-top:.25rem;font-size:.85rem;opacity:.8}
 </style>
 </head>
 <body>
@@ -60,6 +67,12 @@
 </header>
 
 <main>
+  <footer>
+  <p>
+    © 2026 <strong>Prof. Jatip Gerardo</strong> · Nombre de la marca<sup>®</sup>
+  </p>
+  <p class="legal">Todos los derechos reservados.</p>
+  </footer>
   <div class="panel">
     <p id="estado">Cargando datos…</p>
 
